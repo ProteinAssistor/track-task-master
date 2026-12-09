@@ -1,0 +1,2152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task Tracker — Minimalist Work Manager</title>
+  <style>
+    /* ==========================================================================
+       1. Design Tokens & Theme Variables (Light & Dark)
+       ========================================================================== */
+    :root {
+      --bg-app: #fafafa;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f4f4f5;
+      --bg-hover: #f4f4f5;
+      --border: #e4e4e7;
+      --border-strong: #d4d4d8;
+      --text-primary: #18181b;
+      --text-secondary: #52525b;
+      --text-muted: #71717a;
+      --accent: #18181b;
+      --accent-hover: #27272a;
+      --accent-fg: #ffffff;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.08);
+      --shadow-drawer: -8px 0 32px rgba(0, 0, 0, 0.08);
+      --backdrop: rgba(9, 9, 11, 0.35);
+
+      /* Criticality Badges (Light) */
+      --crit-critical-bg: #fef2f2;
+      --crit-critical-fg: #b91c1c;
+      --crit-critical-bd: #fecaca;
+
+      --crit-high-bg: #fff7ed;
+      --crit-high-fg: #c2410c;
+      --crit-high-bd: #fed7aa;
+
+      --crit-medium-bg: #eff6ff;
+      --crit-medium-fg: #1d4ed8;
+      --crit-medium-bd: #bfdbfe;
+
+      --crit-low-bg: #f4f4f5;
+      --crit-low-fg: #52525b;
+      --crit-low-bd: #e4e4e7;
+
+      /* Status Accents (Light) */
+      --status-todo-dot: #71717a;
+      --status-progress-dot: #2563eb;
+      --status-blocked-dot: #dc2626;
+      --status-done-dot: #16a34a;
+
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --radius-sm: 6px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    [data-theme="dark"] {
+      --bg-app: #09090b;
+      --bg-surface: #111114;
+      --bg-subtle: #18181c;
+      --bg-hover: #1c1c21;
+      --border: #27272a;
+      --border-strong: #3f3f46;
+      --text-primary: #fafafa;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --accent: #fafafa;
+      --accent-hover: #e4e4e7;
+      --accent-fg: #09090b;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.45);
+      --shadow-drawer: -12px 0 36px rgba(0, 0, 0, 0.5);
+      --backdrop: rgba(0, 0, 0, 0.6);
+
+      /* Criticality Badges (Dark) */
+      --crit-critical-bg: rgba(239, 68, 68, 0.14);
+      --crit-critical-fg: #fca5a5;
+      --crit-critical-bd: rgba(239, 68, 68, 0.28);
+
+      --crit-high-bg: rgba(249, 115, 22, 0.14);
+      --crit-high-fg: #fdba74;
+      --crit-high-bd: rgba(249, 115, 22, 0.28);
+
+      --crit-medium-bg: rgba(59, 130, 246, 0.14);
+      --crit-medium-fg: #93c5fd;
+      --crit-medium-bd: rgba(59, 130, 246, 0.28);
+
+      --crit-low-bg: rgba(161, 161, 170, 0.12);
+      --crit-low-fg: #a1a1aa;
+      --crit-low-bd: rgba(161, 161, 170, 0.22);
+
+      /* Status Accents (Dark) */
+      --status-todo-dot: #a1a1aa;
+      --status-progress-dot: #60a5fa;
+      --status-blocked-dot: #f87171;
+      --status-done-dot: #4ade80;
+
+      --danger: #f87171;
+      --danger-bg: rgba(239, 68, 68, 0.14);
+    }
+
+    /* ==========================================================================
+       2. Base Reset & Typography
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      background: none;
+      border: none;
+    }
+
+    /* ==========================================================================
+       3. Layout & Header
+       ========================================================================== */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-icon {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background-color: var(--accent);
+      color: var(--accent-fg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 500;
+      transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      color: var(--accent-fg);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .btn-ghost {
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+    }
+
+    .btn-ghost:hover {
+      background-color: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    .btn-outline {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    .btn-outline:hover {
+      background-color: var(--bg-hover);
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .btn-danger-ghost {
+      color: var(--danger);
+    }
+
+    .btn-danger-ghost:hover {
+      background-color: var(--danger-bg);
+    }
+
+    .btn-icon {
+      width: 34px;
+      padding: 0;
+    }
+
+    .main-container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+
+    /* ==========================================================================
+       4. Summary Bar
+       ========================================================================== */
+    .summary-bar {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .summary-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .summary-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .summary-value {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .summary-value.is-critical {
+      color: var(--crit-critical-fg);
+    }
+
+    /* ==========================================================================
+       5. Controls Toolbar (Search, Filters, Sort)
+       ========================================================================== */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .search-wrapper {
+      position: relative;
+      flex: 1 1 240px;
+      min-width: 200px;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .input-control, .select-control {
+      height: 36px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0 10px;
+      font-size: 13px;
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .input-control:focus, .select-control:focus, textarea:focus {
+      border-color: var(--border-strong);
+    }
+
+    .search-input {
+      width: 100%;
+      padding-left: 34px;
+      padding-right: 30px;
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 22px;
+      height: 22px;
+      border-radius: 4px;
+      color: var(--text-muted);
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .search-clear:hover {
+      background-color: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    .search-clear.visible {
+      display: flex;
+    }
+
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sort-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* ==========================================================================
+       6. Task List
+       ========================================================================== */
+    .task-list-container {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+
+    .task-list-header {
+      display: grid;
+      grid-template-columns: 104px 1fr 136px 110px 64px;
+      gap: 12px;
+      padding: 10px 16px;
+      background-color: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .task-row {
+      display: grid;
+      grid-template-columns: 104px 1fr 136px 110px 64px;
+      gap: 12px;
+      align-items: center;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background-color 0.12s ease;
+    }
+
+    .task-row:last-child {
+      border-bottom: none;
+    }
+
+    .task-row:hover {
+      background-color: var(--bg-hover);
+    }
+
+    .task-row.is-done .task-title {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    /* Criticality Badge */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      width: fit-content;
+      letter-spacing: 0.01em;
+    }
+
+    .badge-Critical {
+      background-color: var(--crit-critical-bg);
+      color: var(--crit-critical-fg);
+      border-color: var(--crit-critical-bd);
+    }
+
+    .badge-High {
+      background-color: var(--crit-high-bg);
+      color: var(--crit-high-fg);
+      border-color: var(--crit-high-bd);
+    }
+
+    .badge-Medium {
+      background-color: var(--crit-medium-bg);
+      color: var(--crit-medium-fg);
+      border-color: var(--crit-medium-bd);
+    }
+
+    .badge-Low {
+      background-color: var(--crit-low-bg);
+      color: var(--crit-low-fg);
+      border-color: var(--crit-low-bd);
+    }
+
+    /* Task Title & Description */
+    .task-info {
+      min-width: 0;
+    }
+
+    .task-title {
+      font-weight: 500;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .task-desc-preview {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    /* Inline Status Select */
+    .inline-status-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      position: absolute;
+      left: 9px;
+      pointer-events: none;
+    }
+
+    .status-dot-ToDo { background-color: var(--status-todo-dot); }
+    .status-dot-InProgress { background-color: var(--status-progress-dot); }
+    .status-dot-Blocked { background-color: var(--status-blocked-dot); }
+    .status-dot-Done { background-color: var(--status-done-dot); }
+
+    .inline-status-select {
+      width: 100%;
+      height: 28px;
+      padding: 0 22px 0 22px;
+      font-size: 12px;
+      font-weight: 500;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      cursor: pointer;
+      outline: none;
+    }
+
+    .inline-status-select:hover {
+      border-color: var(--border-strong);
+    }
+
+    /* Due Date */
+    .task-due {
+      font-size: 12px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .task-due.is-overdue {
+      color: var(--crit-critical-fg);
+      font-weight: 500;
+    }
+
+    .task-due.is-empty {
+      color: var(--text-muted);
+    }
+
+    /* Comment Indicator */
+    .comment-indicator {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .comment-indicator.has-comments {
+      color: var(--text-secondary);
+    }
+
+    /* Empty State */
+    .empty-state {
+      padding: 56px 20px;
+      text-align: center;
+      color: var(--text-muted);
+    }
+
+    .empty-state-title {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .empty-state-sub {
+      font-size: 13px;
+      margin-bottom: 16px;
+    }
+
+    /* ==========================================================================
+       7. Slide-Over Detail Drawer
+       ========================================================================== */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: var(--backdrop);
+      z-index: 40;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      max-width: 500px;
+      background-color: var(--bg-surface);
+      border-left: 1px solid var(--border);
+      box-shadow: var(--shadow-drawer);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .drawer.open {
+      transform: translateX(0);
+    }
+
+    .drawer-header {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .drawer-status-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .save-pill {
+      font-size: 11px;
+      color: var(--status-done-dot);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .save-pill.visible {
+      opacity: 1;
+    }
+
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .drawer-title-input {
+      width: 100%;
+      font-size: 17px;
+      font-weight: 600;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      padding: 6px 8px;
+      margin: -6px -8px;
+      color: var(--text-primary);
+      outline: none;
+    }
+
+    .drawer-title-input:hover, .drawer-title-input:focus {
+      background-color: var(--bg-subtle);
+      border-color: var(--border);
+    }
+
+    .drawer-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .textarea-control {
+      width: 100%;
+      min-height: 88px;
+      resize: vertical;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-size: 13px;
+      color: var(--text-primary);
+      outline: none;
+      line-height: 1.5;
+    }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 11px;
+      color: var(--text-muted);
+      padding-top: 4px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Comments Section */
+    .comments-section {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .comments-heading {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .comments-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .comment-item {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+    }
+
+    .comment-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .comment-text {
+      font-size: 13px;
+      color: var(--text-primary);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .comment-delete-btn {
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .comment-delete-btn:hover {
+      color: var(--danger);
+      background-color: var(--danger-bg);
+    }
+
+    .comment-composer {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .comment-composer-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .hint-text {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .drawer-footer {
+      padding: 12px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background-color: var(--bg-surface);
+    }
+
+    .delete-confirm-inline {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* ==========================================================================
+       8. Modal (Create Task)
+       ========================================================================== */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background-color: var(--backdrop);
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease;
+    }
+
+    .modal-overlay.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 480px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+      transform: translateY(8px) scale(0.99);
+      transition: transform 0.18s ease;
+    }
+
+    .modal-overlay.open .modal {
+      transform: translateY(0) scale(1);
+    }
+
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-title {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .modal-body {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-footer {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      background-color: var(--bg-subtle);
+    }
+
+    /* ==========================================================================
+       9. Toast Notification
+       ========================================================================== */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 80;
+      background-color: var(--accent);
+      color: var(--accent-fg);
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ==========================================================================
+       10. Responsive Breakpoints
+       ========================================================================== */
+    @media (max-width: 820px) {
+      .summary-bar {
+        grid-template-columns: repeat(3, 1fr);
+      }
+
+      .task-list-header {
+        display: none;
+      }
+
+      .task-row {
+        grid-template-columns: 1fr auto;
+        grid-template-areas:
+          "info badge"
+          "status meta";
+        gap: 10px;
+        padding: 14px;
+      }
+
+      .cell-badge { grid-area: badge; justify-self: end; }
+      .cell-info { grid-area: info; }
+      .cell-status { grid-area: status; max-width: 150px; }
+      .cell-meta-mobile {
+        grid-area: meta;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 12px;
+      }
+
+      .cell-due, .cell-comments {
+        display: none;
+      }
+    }
+
+    @media (min-width: 821px) {
+      .cell-meta-mobile {
+        display: none;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .header-inner {
+        padding: 10px 14px;
+      }
+
+      .btn-label-hide-sm {
+        display: none;
+      }
+
+      .summary-bar {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .drawer-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================
+       Top Header
+       ======================================================================== -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </div>
+        <span>Task Tracker</span>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" class="btn btn-ghost" id="btnExport" title="Export tasks as JSON">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span class="btn-label-hide-sm">Export</span>
+        </button>
+
+        <button type="button" class="btn btn-ghost" id="btnImport" title="Import tasks from JSON">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          <span class="btn-label-hide-sm">Import</span>
+        </button>
+        <input type="file" id="fileImportInput" accept="application/json,.json" hidden />
+
+        <button type="button" class="btn btn-outline btn-icon" id="btnTheme" title="Toggle Light/Dark Theme" aria-label="Toggle theme">
+          <svg id="iconSun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+          <svg id="iconMoon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+
+        <button type="button" class="btn btn-primary" id="btnNewTask">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span>New Task</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       Main Workspace
+       ======================================================================== -->
+  <main class="main-container">
+    <!-- Summary Bar -->
+    <section class="summary-bar" aria-label="Task Summary">
+      <div class="summary-card">
+        <span class="summary-label">Total</span>
+        <span class="summary-value" id="statTotal">0</span>
+      </div>
+      <div class="summary-card">
+        <span class="summary-label">Open</span>
+        <span class="summary-value" id="statOpen">0</span>
+      </div>
+      <div class="summary-card">
+        <span class="summary-label">In Progress</span>
+        <span class="summary-value" id="statInProgress">0</span>
+      </div>
+      <div class="summary-card">
+        <span class="summary-label">Critical</span>
+        <span class="summary-value is-critical" id="statCritical">0</span>
+      </div>
+      <div class="summary-card">
+        <span class="summary-label">Done</span>
+        <span class="summary-value" id="statDone">0</span>
+      </div>
+    </section>
+
+    <!-- Search, Filter & Sort Toolbar -->
+    <section class="toolbar" aria-label="Task Controls">
+      <div class="search-wrapper">
+        <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input
+          type="text"
+          id="searchInput"
+          class="input-control search-input"
+          placeholder="Search tasks, descriptions, comments..."
+          autocomplete="off"
+        />
+        <button type="button" id="btnClearSearch" class="search-clear" title="Clear search" aria-label="Clear search">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="filter-group">
+        <select id="filterStatus" class="select-control" aria-label="Filter by Status">
+          <option value="ALL">All Statuses</option>
+          <option value="To Do">To Do</option>
+          <option value="In Progress">In Progress</option>
+          <option value="Blocked">Blocked</option>
+          <option value="Done">Done</option>
+        </select>
+
+        <select id="filterCriticality" class="select-control" aria-label="Filter by Criticality">
+          <option value="ALL">All Criticalities</option>
+          <option value="Critical">Critical</option>
+          <option value="High">High</option>
+          <option value="Medium">Medium</option>
+          <option value="Low">Low</option>
+        </select>
+      </div>
+
+      <div class="sort-group">
+        <select id="sortBy" class="select-control" aria-label="Sort Tasks">
+          <option value="criticality">Sort: Criticality</option>
+          <option value="status">Sort: Status</option>
+          <option value="dueDate">Sort: Due Date</option>
+          <option value="createdAt">Sort: Created Date</option>
+          <option value="title">Sort: Title</option>
+        </select>
+
+        <button type="button" id="btnSortDir" class="btn btn-outline btn-icon" title="Toggle sort direction (Ascending / Descending)" aria-label="Toggle sort direction">
+          <svg id="sortDirIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <polyline points="19 12 12 19 5 12"></polyline>
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- Task List -->
+    <section class="task-list-container" aria-label="Tasks">
+      <div class="task-list-header">
+        <div>Criticality</div>
+        <div>Task</div>
+        <div>Status</div>
+        <div>Due Date</div>
+        <div style="text-align:right;">Notes</div>
+      </div>
+      <div id="taskListBody"></div>
+    </section>
+  </main>
+
+  <!-- ========================================================================
+       Slide-Over Task Detail Drawer
+       ======================================================================== -->
+  <div class="backdrop" id="drawerBackdrop"></div>
+  <aside class="drawer" id="taskDrawer" aria-label="Task Details">
+    <div class="drawer-header">
+      <div class="drawer-status-label">
+        <span>Task Details</span>
+        <span class="save-pill" id="drawerSavePill">Saved</span>
+      </div>
+      <button type="button" class="btn btn-ghost btn-icon" id="btnCloseDrawer" aria-label="Close drawer">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <div class="drawer-body">
+      <div class="field-group">
+        <input type="text" id="detailTitle" class="drawer-title-input" placeholder="Task title" />
+      </div>
+
+      <div class="drawer-grid">
+        <div class="field-group">
+          <label class="field-label" for="detailCriticality">Criticality</label>
+          <select id="detailCriticality" class="select-control">
+            <option value="Critical">Critical</option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="detailStatus">Status</label>
+          <select id="detailStatus" class="select-control">
+            <option value="To Do">To Do</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Blocked">Blocked</option>
+            <option value="Done">Done</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="detailDueDate">Due Date</label>
+          <input type="date" id="detailDueDate" class="input-control" />
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="detailDescription">Description</label>
+        <textarea id="detailDescription" class="textarea-control" placeholder="Add context, links, or acceptance criteria..."></textarea>
+      </div>
+
+      <div class="meta-row">
+        <span id="detailCreated">Created: —</span>
+        <span id="detailUpdated">Updated: —</span>
+      </div>
+
+      <!-- Comments Thread -->
+      <div class="comments-section">
+        <div class="comments-heading">
+          <span>Comments (<span id="detailCommentCount">0</span>)</span>
+        </div>
+
+        <div class="comments-list" id="detailCommentsList"></div>
+
+        <div class="comment-composer">
+          <textarea
+            id="newCommentInput"
+            class="textarea-control"
+            style="min-height: 70px;"
+            placeholder="Write a comment or status update..."
+          ></textarea>
+          <div class="comment-composer-actions">
+            <span class="hint-text">Ctrl/Cmd + Enter to post</span>
+            <button type="button" class="btn btn-primary" id="btnAddComment">Add Comment</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="drawer-footer">
+      <div id="deleteActionContainer">
+        <button type="button" class="btn btn-danger-ghost" id="btnDeleteTaskPrompt">Delete Task</button>
+      </div>
+      <button type="button" class="btn btn-outline" id="btnDoneDrawer">Close</button>
+    </div>
+  </aside>
+
+  <!-- ========================================================================
+       Create Task Modal
+       ======================================================================== -->
+  <div class="modal-overlay" id="createModalOverlay" role="dialog" aria-modal="true" aria-labelledby="createModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title" id="createModalTitle">New Task</h2>
+        <button type="button" class="btn btn-ghost btn-icon" id="btnCloseModal" aria-label="Close modal">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <form id="createTaskForm">
+        <div class="modal-body">
+          <div class="field-group">
+            <label class="field-label" for="newTitle">Title *</label>
+            <input type="text" id="newTitle" class="input-control" placeholder="e.g., Prepare Q4 budget review deck" required />
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="newDescription">Description</label>
+            <textarea id="newDescription" class="textarea-control" placeholder="Optional details or next steps..."></textarea>
+          </div>
+
+          <div class="drawer-grid">
+            <div class="field-group">
+              <label class="field-label" for="newCriticality">Criticality</label>
+              <select id="newCriticality" class="select-control">
+                <option value="Critical">Critical</option>
+                <option value="High">High</option>
+                <option value="Medium" selected>Medium</option>
+                <option value="Low">Low</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="newStatus">Status</label>
+              <select id="newStatus" class="select-control">
+                <option value="To Do" selected>To Do</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Blocked">Blocked</option>
+                <option value="Done">Done</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="newDueDate">Due Date</label>
+              <input type="date" id="newDueDate" class="input-control" />
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="btnCancelModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Task</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- ========================================================================
+       Application Logic (Vanilla JS, LocalStorage Persistence)
+       ======================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* ----------------------------------------------------------------------
+         Constants & Storage Keys
+         ---------------------------------------------------------------------- */
+      const STORAGE_KEYS = {
+        TASKS: 'workTaskTracker_tasks_v1',
+        INITIALIZED: 'workTaskTracker_initialized_v1',
+        THEME: 'workTaskTracker_theme_v1'
+      };
+
+      const CRITICALITY_RANK = {
+        'Critical': 4,
+        'High': 3,
+        'Medium': 2,
+        'Low': 1
+      };
+
+      const STATUS_RANK = {
+        'Blocked': 4,
+        'In Progress': 3,
+        'To Do': 2,
+        'Done': 1
+      };
+
+      const STATUS_OPTIONS = ['To Do', 'In Progress', 'Blocked', 'Done'];
+
+      /* ----------------------------------------------------------------------
+         Application State
+         ---------------------------------------------------------------------- */
+      const state = {
+        tasks: [],
+        activeTaskId: null,
+        search: '',
+        filterStatus: 'ALL',
+        filterCriticality: 'ALL',
+        sortBy: 'criticality',
+        sortDir: 'desc', // 'desc' puts Critical first by default
+        confirmingDelete: false
+      };
+
+      /* ----------------------------------------------------------------------
+         DOM References
+         ---------------------------------------------------------------------- */
+      const els = {
+        // Header
+        btnExport: document.getElementById('btnExport'),
+        btnImport: document.getElementById('btnImport'),
+        fileImportInput: document.getElementById('fileImportInput'),
+        btnTheme: document.getElementById('btnTheme'),
+        iconSun: document.getElementById('iconSun'),
+        iconMoon: document.getElementById('iconMoon'),
+        btnNewTask: document.getElementById('btnNewTask'),
+
+        // Summary
+        statTotal: document.getElementById('statTotal'),
+        statOpen: document.getElementById('statOpen'),
+        statInProgress: document.getElementById('statInProgress'),
+        statCritical: document.getElementById('statCritical'),
+        statDone: document.getElementById('statDone'),
+
+        // Toolbar
+        searchInput: document.getElementById('searchInput'),
+        btnClearSearch: document.getElementById('btnClearSearch'),
+        filterStatus: document.getElementById('filterStatus'),
+        filterCriticality: document.getElementById('filterCriticality'),
+        sortBy: document.getElementById('sortBy'),
+        btnSortDir: document.getElementById('btnSortDir'),
+        sortDirIcon: document.getElementById('sortDirIcon'),
+
+        // List
+        taskListBody: document.getElementById('taskListBody'),
+
+        // Drawer
+        drawerBackdrop: document.getElementById('drawerBackdrop'),
+        taskDrawer: document.getElementById('taskDrawer'),
+        btnCloseDrawer: document.getElementById('btnCloseDrawer'),
+        btnDoneDrawer: document.getElementById('btnDoneDrawer'),
+        drawerSavePill: document.getElementById('drawerSavePill'),
+        detailTitle: document.getElementById('detailTitle'),
+        detailCriticality: document.getElementById('detailCriticality'),
+        detailStatus: document.getElementById('detailStatus'),
+        detailDueDate: document.getElementById('detailDueDate'),
+        detailDescription: document.getElementById('detailDescription'),
+        detailCreated: document.getElementById('detailCreated'),
+        detailUpdated: document.getElementById('detailUpdated'),
+        detailCommentCount: document.getElementById('detailCommentCount'),
+        detailCommentsList: document.getElementById('detailCommentsList'),
+        newCommentInput: document.getElementById('newCommentInput'),
+        btnAddComment: document.getElementById('btnAddComment'),
+        deleteActionContainer: document.getElementById('deleteActionContainer'),
+
+        // Create Modal
+        createModalOverlay: document.getElementById('createModalOverlay'),
+        btnCloseModal: document.getElementById('btnCloseModal'),
+        btnCancelModal: document.getElementById('btnCancelModal'),
+        createTaskForm: document.getElementById('createTaskForm'),
+        newTitle: document.getElementById('newTitle'),
+        newDescription: document.getElementById('newDescription'),
+        newCriticality: document.getElementById('newCriticality'),
+        newStatus: document.getElementById('newStatus'),
+        newDueDate: document.getElementById('newDueDate'),
+
+        // Toast
+        toast: document.getElementById('toast')
+      };
+
+      /* ----------------------------------------------------------------------
+         Utilities
+         ---------------------------------------------------------------------- */
+      function generateId() {
+        return 't_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+      }
+
+      function escapeHtml(str) {
+        if (!str) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatDateTime(iso) {
+        if (!iso) return '—';
+        try {
+          const d = new Date(iso);
+          return d.toLocaleString(undefined, {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+        } catch {
+          return iso;
+        }
+      }
+
+      function formatDueDate(dateStr) {
+        if (!dateStr) return 'No due date';
+        const parts = dateStr.split('-');
+        if (parts.length !== 3) return dateStr;
+        const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+      }
+
+      function isOverdue(dateStr, status) {
+        if (!dateStr || status === 'Done') return false;
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const parts = dateStr.split('-');
+        const due = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        return due < today;
+      }
+
+      function getRelativeDateString(offsetDays) {
+        const d = new Date();
+        d.setDate(d.getDate() + offsetDays);
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
+      }
+
+      let toastTimer = null;
+      function showToast(message) {
+        els.toast.textContent = message;
+        els.toast.classList.add('visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          els.toast.classList.remove('visible');
+        }, 2600);
+      }
+
+      let savePillTimer = null;
+      function flashSavedPill() {
+        els.drawerSavePill.classList.add('visible');
+        clearTimeout(savePillTimer);
+        savePillTimer = setTimeout(() => {
+          els.drawerSavePill.classList.remove('visible');
+        }, 1600);
+      }
+
+      /* ----------------------------------------------------------------------
+         Theme Management
+         ---------------------------------------------------------------------- */
+      function initTheme() {
+        let saved = null;
+        try {
+          saved = localStorage.getItem(STORAGE_KEYS.THEME);
+        } catch (e) {
+          // ignore storage access errors
+        }
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const theme = saved || (prefersDark ? 'dark' : 'light');
+        applyTheme(theme);
+      }
+
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        els.iconSun.style.display = theme === 'dark' ? 'block' : 'none';
+        els.iconMoon.style.display = theme === 'dark' ? 'none' : 'block';
+        try {
+          localStorage.setItem(STORAGE_KEYS.THEME, theme);
+        } catch (e) {
+          // ignore
+        }
+      }
+
+      function toggleTheme() {
+        const current = document.documentElement.getAttribute('data-theme') || 'light';
+        applyTheme(current === 'dark' ? 'light' : 'dark');
+      }
+
+      /* ----------------------------------------------------------------------
+         Persistence & Seeding
+         ---------------------------------------------------------------------- */
+      function getSeedTasks() {
+        const now = new Date();
+        const twoHoursAgo = new Date(now.getTime() - 2 * 60 * 60 * 1000).toISOString();
+        const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+        const twoDaysAgo = new Date(now.getTime() - 48 * 60 * 60 * 1000).toISOString();
+
+        return [
+          {
+            id: generateId(),
+            title: 'Resolve production API rate-limit spike',
+            description: 'Investigate elevated 429 responses on the billing webhook endpoint and implement exponential backoff with request queuing.',
+            criticality: 'Critical',
+            status: 'In Progress',
+            dueDate: getRelativeDateString(1),
+            createdAt: yesterday,
+            updatedAt: twoHoursAgo,
+            comments: [
+              {
+                id: generateId(),
+                text: 'Identified burst traffic coming from batch invoice syncs at top of the hour.',
+                createdAt: twoHoursAgo
+              }
+            ]
+          },
+          {
+            id: generateId(),
+            title: 'Finalize Q4 vendor security assessment',
+            description: 'Review SOC 2 Type II report and confirm data retention clauses with legal before renewal.',
+            criticality: 'High',
+            status: 'Blocked',
+            dueDate: getRelativeDateString(4),
+            createdAt: twoDaysAgo,
+            updatedAt: yesterday,
+            comments: [
+              {
+                id: generateId(),
+                text: 'Waiting on updated DPA addendum from vendor account manager.',
+                createdAt: yesterday
+              }
+            ]
+          },
+          {
+            id: generateId(),
+            title: 'Update onboarding runbook for new engineers',
+            description: 'Refresh local environment setup steps and remove deprecated staging credentials.',
+            criticality: 'Medium',
+            status: 'To Do',
+            dueDate: getRelativeDateString(7),
+            createdAt: twoDaysAgo,
+            updatedAt: twoDaysAgo,
+            comments: []
+          }
+        ];
+      }
+
+      function loadTasks() {
+        try {
+          const initialized = localStorage.getItem(STORAGE_KEYS.INITIALIZED);
+          if (!initialized) {
+            state.tasks = getSeedTasks();
+            saveTasks();
+            localStorage.setItem(STORAGE_KEYS.INITIALIZED, 'true');
+            return;
+          }
+          const raw = localStorage.getItem(STORAGE_KEYS.TASKS);
+          state.tasks = raw ? JSON.parse(raw) : [];
+          if (!Array.isArray(state.tasks)) state.tasks = [];
+        } catch (err) {
+          console.error('Failed to load tasks from localStorage:', err);
+          state.tasks = [];
+        }
+      }
+
+      function saveTasks() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(state.tasks));
+        } catch (err) {
+          console.error('Failed to save tasks:', err);
+          showToast('Storage error: could not save changes.');
+        }
+      }
+
+      /* ----------------------------------------------------------------------
+         Filtering & Sorting
+         ---------------------------------------------------------------------- */
+      function getFilteredAndSortedTasks() {
+        const q = state.search.trim().toLowerCase();
+
+        const filtered = state.tasks.filter(task => {
+          if (state.filterStatus !== 'ALL' && task.status !== state.filterStatus) {
+            return false;
+          }
+          if (state.filterCriticality !== 'ALL' && task.criticality !== state.filterCriticality) {
+            return false;
+          }
+          if (q) {
+            const inTitle = (task.title || '').toLowerCase().includes(q);
+            const inDesc = (task.description || '').toLowerCase().includes(q);
+            const inComments = (task.comments || []).some(c => (c.text || '').toLowerCase().includes(q));
+            if (!inTitle && !inDesc && !inComments) return false;
+          }
+          return true;
+        });
+
+        const dir = state.sortDir === 'asc' ? 1 : -1;
+
+        filtered.sort((a, b) => {
+          let cmp = 0;
+          switch (state.sortBy) {
+            case 'criticality':
+              cmp = (CRITICALITY_RANK[a.criticality] || 0) - (CRITICALITY_RANK[b.criticality] || 0);
+              break;
+            case 'status':
+              cmp = (STATUS_RANK[a.status] || 0) - (STATUS_RANK[b.status] || 0);
+              break;
+            case 'dueDate': {
+              // Empty due dates always pushed to the bottom
+              if (!a.dueDate && !b.dueDate) cmp = 0;
+              else if (!a.dueDate) return 1;
+              else if (!b.dueDate) return -1;
+              else cmp = a.dueDate.localeCompare(b.dueDate);
+              break;
+            }
+            case 'createdAt':
+              cmp = (a.createdAt || '').localeCompare(b.createdAt || '');
+              break;
+            case 'title':
+              cmp = (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base' });
+              break;
+          }
+          if (cmp !== 0) return cmp * dir;
+          return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+        });
+
+        return filtered;
+      }
+
+      /* ----------------------------------------------------------------------
+         Rendering
+         ---------------------------------------------------------------------- */
+      function renderSummary() {
+        const total = state.tasks.length;
+        const done = state.tasks.filter(t => t.status === 'Done').length;
+        const open = total - done;
+        const inProgress = state.tasks.filter(t => t.status === 'In Progress').length;
+        const critical = state.tasks.filter(t => t.criticality === 'Critical' && t.status !== 'Done').length;
+
+        els.statTotal.textContent = total;
+        els.statOpen.textContent = open;
+        els.statInProgress.textContent = inProgress;
+        els.statCritical.textContent = critical;
+        els.statDone.textContent = done;
+      }
+
+      function getStatusDotClass(status) {
+        return 'status-dot-' + status.replace(/\s+/g, '');
+      }
+
+      function renderTaskList() {
+        renderSummary();
+        const tasks = getFilteredAndSortedTasks();
+
+        if (tasks.length === 0) {
+          const isFiltered = state.search || state.filterStatus !== 'ALL' || state.filterCriticality !== 'ALL';
+          els.taskListBody.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-state-title">${isFiltered ? 'No matching tasks' : 'No tasks yet'}</div>
+              <div class="empty-state-sub">${isFiltered ? 'Try adjusting your search or filter criteria.' : 'Create your first work task to get started.'}</div>
+              ${isFiltered
+                ? '<button type="button" class="btn btn-outline" id="btnResetFilters">Reset Filters</button>'
+                : '<button type="button" class="btn btn-primary" id="btnEmptyNewTask">New Task</button>'
+              }
+            </div>
+          `;
+          const resetBtn = document.getElementById('btnResetFilters');
+          if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+              state.search = '';
+              state.filterStatus = 'ALL';
+              state.filterCriticality = 'ALL';
+              els.searchInput.value = '';
+              els.btnClearSearch.classList.remove('visible');
+              els.filterStatus.value = 'ALL';
+              els.filterCriticality.value = 'ALL';
+              renderTaskList();
+            });
+          }
+          const emptyNewBtn = document.getElementById('btnEmptyNewTask');
+          if (emptyNewBtn) {
+            emptyNewBtn.addEventListener('click', openCreateModal);
+          }
+          return;
+        }
+
+        const fragment = document.createDocumentFragment();
+
+        tasks.forEach(task => {
+          const row = document.createElement('div');
+          row.className = 'task-row' + (task.status === 'Done' ? ' is-done' : '');
+          row.dataset.id = task.id;
+
+          const overdue = isOverdue(task.dueDate, task.status);
+          const commentCount = (task.comments || []).length;
+          const dueText = task.dueDate ? formatDueDate(task.dueDate) : '—';
+          const dueClass = overdue ? 'task-due is-overdue' : (task.dueDate ? 'task-due' : 'task-due is-empty');
+
+          const statusOptionsHtml = STATUS_OPTIONS.map(opt =>
+            `<option value="${opt}" ${task.status === opt ? 'selected' : ''}>${opt}</option>`
+          ).join('');
+
+          const commentIconSvg = `
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
+          `;
+
+          row.innerHTML = `
+            <div class="cell-badge">
+              <span class="badge badge-${escapeHtml(task.criticality)}">${escapeHtml(task.criticality)}</span>
+            </div>
+
+            <div class="task-info cell-info">
+              <div class="task-title">${escapeHtml(task.title)}</div>
+              ${task.description ? `<div class="task-desc-preview">${escapeHtml(task.description)}</div>` : ''}
+            </div>
+
+            <div class="inline-status-wrap cell-status">
+              <span class="status-dot ${getStatusDotClass(task.status)}"></span>
+              <select class="inline-status-select" aria-label="Change status for ${escapeHtml(task.title)}">
+                ${statusOptionsHtml}
+              </select>
+            </div>
+
+            <div class="cell-due ${dueClass}">${escapeHtml(dueText)}</div>
+
+            <div class="cell-comments comment-indicator ${commentCount > 0 ? 'has-comments' : ''}" title="${commentCount} comment(s)">
+              ${commentIconSvg}
+              <span>${commentCount}</span>
+            </div>
+
+            <div class="cell-meta-mobile">
+              <span class="${dueClass}">${escapeHtml(dueText)}</span>
+              <span class="comment-indicator ${commentCount > 0 ? 'has-comments' : ''}">
+                ${commentIconSvg}
+                <span>${commentCount}</span>
+              </span>
+            </div>
+          `;
+
+          // Inline status change handler (prevent opening drawer)
+          const selectEl = row.querySelector('.inline-status-select');
+          selectEl.addEventListener('click', e => e.stopPropagation());
+          selectEl.addEventListener('change', e => {
+            e.stopPropagation();
+            updateTaskField(task.id, 'status', e.target.value);
+            showToast(`Status updated to ${e.target.value}`);
+          });
+
+          // Open detail drawer on row click
+          row.addEventListener('click', () => openDrawer(task.id));
+
+          fragment.appendChild(row);
+        });
+
+        els.taskListBody.innerHTML = '';
+        els.taskListBody.appendChild(fragment);
+      }
+
+      /* ----------------------------------------------------------------------
+         Task CRUD Operations
+         ---------------------------------------------------------------------- */
+      function createTask({ title, description, criticality, status, dueDate }) {
+        const now = new Date().toISOString();
+        const newTask = {
+          id: generateId(),
+          title: title.trim(),
+          description: (description || '').trim(),
+          criticality: criticality || 'Medium',
+          status: status || 'To Do',
+          dueDate: dueDate || '',
+          createdAt: now,
+          updatedAt: now,
+          comments: []
+        };
+        state.tasks.unshift(newTask);
+        saveTasks();
+        renderTaskList();
+        showToast('Task created');
+      }
+
+      function updateTaskField(taskId, field, value) {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task) return;
+        if (field === 'title' && !value.trim()) return;
+        task[field] = field === 'title' || field === 'description' ? value.trim() : value;
+        task.updatedAt = new Date().toISOString();
+        saveTasks();
+        renderTaskList();
+
+        if (state.activeTaskId === taskId) {
+          els.detailUpdated.textContent = 'Updated: ' + formatDateTime(task.updatedAt);
+          flashSavedPill();
+        }
+      }
+
+      function deleteTask(taskId) {
+        state.tasks = state.tasks.filter(t => t.id !== taskId);
+        saveTasks();
+        closeDrawer();
+        renderTaskList();
+        showToast('Task deleted');
+      }
+
+      function addComment(taskId, text) {
+        const trimmed = text.trim();
+        if (!trimmed) return;
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task) return;
+
+        if (!Array.isArray(task.comments)) task.comments = [];
+        task.comments.push({
+          id: generateId(),
+          text: trimmed,
+          createdAt: new Date().toISOString()
+        });
+        task.updatedAt = new Date().toISOString();
+        saveTasks();
+        renderTaskList();
+        renderDrawerComments(task);
+        els.detailUpdated.textContent = 'Updated: ' + formatDateTime(task.updatedAt);
+        els.newCommentInput.value = '';
+        flashSavedPill();
+      }
+
+      function deleteComment(taskId, commentId) {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task || !Array.isArray(task.comments)) return;
+
+        task.comments = task.comments.filter(c => c.id !== commentId);
+        task.updatedAt = new Date().toISOString();
+        saveTasks();
+        renderTaskList();
+        renderDrawerComments(task);
+        els.detailUpdated.textContent = 'Updated: ' + formatDateTime(task.updatedAt);
+        showToast('Comment deleted');
+      }
+
+      /* ----------------------------------------------------------------------
+         Slide-Over Detail Drawer
+         ---------------------------------------------------------------------- */
+      function openDrawer(taskId) {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task) return;
+
+        state.activeTaskId = taskId;
+        state.confirmingDelete = false;
+        renderDeleteControls();
+
+        els.detailTitle.value = task.title || '';
+        els.detailCriticality.value = task.criticality || 'Medium';
+        els.detailStatus.value = task.status || 'To Do';
+        els.detailDueDate.value = task.dueDate || '';
+        els.detailDescription.value = task.description || '';
+        els.detailCreated.textContent = 'Created: ' + formatDateTime(task.createdAt);
+        els.detailUpdated.textContent = 'Updated: ' + formatDateTime(task.updatedAt);
+        els.newCommentInput.value = '';
+
+        renderDrawerComments(task);
+
+        els.drawerBackdrop.classList.add('open');
+        els.taskDrawer.classList.add('open');
+      }
+
+      function closeDrawer() {
+        state.activeTaskId = null;
+        state.confirmingDelete = false;
+        els.drawerBackdrop.classList.remove('open');
+        els.taskDrawer.classList.remove('open');
+      }
+
+      function renderDrawerComments(task) {
+        const comments = task.comments || [];
+        els.detailCommentCount.textContent = comments.length;
+
+        if (comments.length === 0) {
+          els.detailCommentsList.innerHTML = `<div class="hint-text" style="padding: 4px 0;">No comments yet.</div>`;
+          return;
+        }
+
+        els.detailCommentsList.innerHTML = comments.map(c => `
+          <div class="comment-item">
+            <div class="comment-meta">
+              <span>${escapeHtml(formatDateTime(c.createdAt))}</span>
+              <button type="button" class="comment-delete-btn" data-comment-id="${escapeHtml(c.id)}">Delete</button>
+            </div>
+            <div class="comment-text">${escapeHtml(c.text)}</div>
+          </div>
+        `).join('');
+
+        els.detailCommentsList.querySelectorAll('.comment-delete-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            deleteComment(task.id, btn.dataset.commentId);
+          });
+        });
+      }
+
+      function renderDeleteControls() {
+        if (!state.confirmingDelete) {
+          els.deleteActionContainer.innerHTML = `
+            <button type="button" class="btn btn-danger-ghost" id="btnDeleteTaskPrompt">Delete Task</button>
+          `;
+          document.getElementById('btnDeleteTaskPrompt').addEventListener('click', () => {
+            state.confirmingDelete = true;
+            renderDeleteControls();
+          });
+        } else {
+          els.deleteActionContainer.innerHTML = `
+            <div class="delete-confirm-inline">
+              <span class="hint-text" style="color:var(--danger);font-weight:500;">Delete permanently?</span>
+              <button type="button" class="btn btn-danger-ghost" id="btnConfirmDelete" style="font-weight:600;">Yes</button>
+              <button type="button" class="btn btn-ghost" id="btnCancelDelete">No</button>
+            </div>
+          `;
+          document.getElementById('btnConfirmDelete').addEventListener('click', () => {
+            if (state.activeTaskId) deleteTask(state.activeTaskId);
+          });
+          document.getElementById('btnCancelDelete').addEventListener('click', () => {
+            state.confirmingDelete = false;
+            renderDeleteControls();
+          });
+        }
+      }
+
+      /* ----------------------------------------------------------------------
+         Create Modal
+         ---------------------------------------------------------------------- */
+      function openCreateModal() {
+        els.createTaskForm.reset();
+        els.newCriticality.value = 'Medium';
+        els.newStatus.value = 'To Do';
+        els.createModalOverlay.classList.add('open');
+        setTimeout(() => els.newTitle.focus(), 60);
+      }
+
+      function closeCreateModal() {
+        els.createModalOverlay.classList.remove('open');
+      }
+
+      /* ----------------------------------------------------------------------
+         JSON Export & Import
+         ---------------------------------------------------------------------- */
+      function exportTasksJson() {
+        try {
+          const payload = {
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            tasks: state.tasks
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          const dateStamp = new Date().toISOString().slice(0, 10);
+          a.href = url;
+          a.download = `work-tasks-${dateStamp}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast(`Exported ${state.tasks.length} task(s)`);
+        } catch (err) {
+          console.error(err);
+          showToast('Failed to export JSON');
+        }
+      }
+
+      function importTasksJson(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = e => {
+          try {
+            const parsed = JSON.parse(e.target.result);
+            const importedTasks = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.tasks) ? parsed.tasks : null);
+            if (!importedTasks) {
+              showToast('Invalid JSON format');
+              return;
+            }
+            const validTasks = importedTasks
+              .filter(t => t && typeof t.title === 'string' && t.title.trim())
+              .map(t => ({
+                id: t.id || generateId(),
+                title: t.title.trim(),
+                description: typeof t.description === 'string' ? t.description : '',
+                criticality: CRITICALITY_RANK[t.criticality] ? t.criticality : 'Medium',
+                status: STATUS_OPTIONS.includes(t.status) ? t.status : 'To Do',
+                dueDate: typeof t.dueDate === 'string' ? t.dueDate : '',
+                createdAt: t.createdAt || new Date().toISOString(),
+                updatedAt: t.updatedAt || new Date().toISOString(),
+                comments: Array.isArray(t.comments) ? t.comments : []
+              }));
+
+            state.tasks = validTasks;
+            saveTasks();
+            closeDrawer();
+            renderTaskList();
+            showToast(`Imported ${validTasks.length} task(s)`);
+          } catch (err) {
+            console.error(err);
+            showToast('Could not parse JSON file');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      /* ----------------------------------------------------------------------
+         Event Listeners
+         ---------------------------------------------------------------------- */
+      function bindEvents() {
+        // Theme
+        els.btnTheme.addEventListener('click', toggleTheme);
+
+        // Export / Import
+        els.btnExport.addEventListener('click', exportTasksJson);
+        els.btnImport.addEventListener('click', () => els.fileImportInput.click());
+        els.fileImportInput.addEventListener('change', e => {
+          importTasksJson(e.target.files[0]);
+          e.target.value = '';
+        });
+
+        // Search
+        els.searchInput.addEventListener('input', e => {
+          state.search = e.target.value;
+          els.btnClearSearch.classList.toggle('visible', Boolean(state.search));
+          renderTaskList();
+        });
+
+        els.btnClearSearch.addEventListener('click', () => {
+          state.search = '';
+          els.searchInput.value = '';
+          els.btnClearSearch.classList.remove('visible');
+          els.searchInput.focus();
+          renderTaskList();
+        });
+
+        // Filters & Sort
+        els.filterStatus.addEventListener('change', e => {
+          state.filterStatus = e.target.value;
+          renderTaskList();
+        });
+
+        els.filterCriticality.addEventListener('change', e => {
+          state.filterCriticality = e.target.value;
+          renderTaskList();
+        });
+
+        els.sortBy.addEventListener('change', e => {
+          state.sortBy = e.target.value;
+          // Sensible default direction per field
+          state.sortDir = (state.sortBy === 'dueDate' || state.sortBy === 'title') ? 'asc' : 'desc';
+          updateSortDirIcon();
+          renderTaskList();
+        });
+
+        els.btnSortDir.addEventListener('click', () => {
+          state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+          updateSortDirIcon();
+          renderTaskList();
+        });
+
+        // Create Modal
+        els.btnNewTask.addEventListener('click', openCreateModal);
+        els.btnCloseModal.addEventListener('click', closeCreateModal);
+        els.btnCancelModal.addEventListener('click', closeCreateModal);
+        els.createModalOverlay.addEventListener('click', e => {
+          if (e.target === els.createModalOverlay) closeCreateModal();
+        });
+
+        els.createTaskForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const title = els.newTitle.value.trim();
+          if (!title) return;
+          createTask({
+            title,
+            description: els.newDescription.value,
+            criticality: els.newCriticality.value,
+            status: els.newStatus.value,
+            dueDate: els.newDueDate.value
+          });
+          closeCreateModal();
+        });
+
+        // Drawer close
+        els.btnCloseDrawer.addEventListener('click', closeDrawer);
+        els.btnDoneDrawer.addEventListener('click', closeDrawer);
+        els.drawerBackdrop.addEventListener('click', closeDrawer);
+
+        // Drawer live edits
+        els.detailTitle.addEventListener('change', () => {
+          if (state.activeTaskId) updateTaskField(state.activeTaskId, 'title', els.detailTitle.value);
+        });
+        els.detailCriticality.addEventListener('change', () => {
+          if (state.activeTaskId) updateTaskField(state.activeTaskId, 'criticality', els.detailCriticality.value);
+        });
+        els.detailStatus.addEventListener('change', () => {
+          if (state.activeTaskId) updateTaskField(state.activeTaskId, 'status', els.detailStatus.value);
+        });
+        els.detailDueDate.addEventListener('change', () => {
+          if (state.activeTaskId) updateTaskField(state.activeTaskId, 'dueDate', els.detailDueDate.value);
+        });
+        els.detailDescription.addEventListener('change', () => {
+          if (state.activeTaskId) updateTaskField(state.activeTaskId, 'description', els.detailDescription.value);
+        });
+
+        // Comments
+        els.btnAddComment.addEventListener('click', () => {
+          if (state.activeTaskId) addComment(state.activeTaskId, els.newCommentInput.value);
+        });
+
+        els.newCommentInput.addEventListener('keydown', e => {
+          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            e.preventDefault();
+            if (state.activeTaskId) addComment(state.activeTaskId, els.newCommentInput.value);
+          }
+        });
+
+        // Keyboard shortcuts (Escape to close drawer/modal)
+        document.addEventListener('keydown', e => {
+          if (e.key === 'Escape') {
+            if (els.createModalOverlay.classList.contains('open')) {
+              closeCreateModal();
+            } else if (els.taskDrawer.classList.contains('open')) {
+              closeDrawer();
+            }
+          }
+        });
+      }
+
+      function updateSortDirIcon() {
+        els.sortDirIcon.style.transform = state.sortDir === 'asc' ? 'rotate(180deg)' : 'rotate(0deg)';
+        els.sortDirIcon.style.transition = 'transform 0.15s ease';
+      }
+
+      /* ----------------------------------------------------------------------
+         Bootstrap
+         ---------------------------------------------------------------------- */
+      function init() {
+        initTheme();
+        loadTasks();
+        bindEvents();
+        updateSortDirIcon();
+        renderTaskList();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
