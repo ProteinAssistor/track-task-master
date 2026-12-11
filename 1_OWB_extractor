@@ -1,0 +1,57 @@
+import csv
+import re
+from pathlib import Path
+
+INPUT_DIR = Path("owb_exports")
+OUTPUT_CSV = Path("output/owb_sttm_starter.csv")
+
+# Regex patterns for standard OWB-generated PL/SQL DML
+TARGET_RE = re.compile(r"\b(?:INSERT\s+INTO|MERGE\s+INTO|UPDATE)\s+([A-Z0-9_.$#]+)", re.IGNORECASE)
+SOURCE_RE = re.compile(r"\b(?:FROM|JOIN)\s+([A-Z0-9_.$#]+)", re.IGNORECASE)
+WHERE_RE = re.compile(r"\bWHERE\b(.*?)(?:\bGROUP\s+BY\b|\bORDER\s+BY\b|\bUNION\b|;)", re.IGNORECASE | re.DOTALL)
+CASE_RE = re.compile(r"\bCASE\b.*?\bEND\b", re.IGNORECASE | re.DOTALL)
+
+def clean_sql(text: str) -> str:
+    # Strip block comments and single-line comments
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.DOTALL)
+    text = re.sub(r"--.*?$", " ", text, flags=re.MULTILINE)
+    return text
+
+def parse_owb_files():
+    OUTPUT_CSV.parent.mkdir(parents=True, exist_ok=True)
+    sql_files = list(INPUT_DIR.glob("*.sql")) + list(INPUT_DIR.glob("*.pkb")) + list(INPUT_DIR.glob("*.pls"))
+
+    rows = []
+    for file_path in sorted(sql_files):
+        raw_text = file_path.read_text(encoding="utf-8", errors="ignore")
+        cleaned = clean_sql(raw_text)
+
+        targets = sorted(set(m.upper() for m in TARGET_RE.findall(cleaned)))
+        sources = sorted(set(m.upper() for m in SOURCE_RE.findall(cleaned) if m.upper() not in ("DUAL", "SELECT")))
+        where_clauses = [re.sub(r"\s+", " ", w).strip()[:250] for w in WHERE_RE.findall(cleaned)]
+        case_blocks = CASE_RE.findall(cleaned)
+
+        rows.append({
+            "owb_file": file_path.name,
+            "target_tables": "; ".join(targets),
+            "source_tables": "; ".join(sources),
+            "case_statement_count": len(case_blocks),
+            "sample_where_filters": " | ".join(where_clauses[:3]),
+            "sttm_status": "Pending Review",
+            "infa_mapping_name": f"m_{file_path.stem.lower()}"
+        })
+
+    fieldnames = [
+        "owb_file", "target_tables", "source_tables",
+        "case_statement_count", "sample_where_filters",
+        "sttm_status", "infa_mapping_name"
+    ]
+    with OUTPUT_CSV.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
+
+    print(f"Processed {len(rows)} OWB files -> {OUTPUT_CSV}")
+
+if __name__ == "__main__":
+    parse_owb_files()
