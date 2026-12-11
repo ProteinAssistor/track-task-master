@@ -1,0 +1,76 @@
+import csv
+from pathlib import Path
+
+CONFIG_CSV = Path("configs/infa_workflows.csv")
+PAR_DIR = Path("output/param_files")
+OPS_DIR = Path("output/infa_ops")
+
+PMREP_CONTROL_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE IMPORTPARAMS SYSTEM "impcntl.dtd">
+<IMPORTPARAMS CHECKIN_AFTER_IMPORT="NO">
+    <FOLDERMAP SOURCEFOLDERNAME="{folder}"
+               SOURCEREPOSITORYNAME="REP_DEV"
+               TARGETFOLDERNAME="{folder}"
+               TARGETREPOSITORYNAME="REP_UAT"/>
+    <TYPEFILTER TYPENAME="SOURCE"/>
+    <TYPEFILTER TYPENAME="TARGET"/>
+    <TYPEFILTER TYPENAME="MAPPING"/>
+    <TYPEFILTER TYPENAME="SESSION"/>
+    <TYPEFILTER TYPENAME="WORKFLOW"/>
+    <RESOLVECONFLICT>
+        <TYPEOBJECT OBJECTTYPENAME="ALL" RESOLUTION="REPLACE"/>
+    </RESOLVECONFLICT>
+</IMPORTPARAMS>
+"""
+
+def generate_infa_artifacts():
+    PAR_DIR.mkdir(parents=True, exist_ok=True)
+    OPS_DIR.mkdir(parents=True, exist_ok=True)
+
+    pmcmd_lines = [
+        "@echo off",
+        "REM Replace placeholders once environment credentials are granted",
+        "set INFA_SERVICE=IS_MANTAS_DEV",
+        "set INFA_DOMAIN=DOM_DEV",
+        "set INFA_USER=REPLACE_USER",
+        "set INFA_PASS_VAR=INFA_PWD_ENV",
+        ""
+    ]
+
+    folders = set()
+    with CONFIG_CSV.open("r", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            folders.add(row["folder"])
+            par_content = [
+                f"[{row['folder']}.WF:{row['workflow']}.ST:{row['session']}]",
+                f"$DBConnection_SRC={row['source_conn']}",
+                f"$DBConnection_TGT={row['target_conn']}",
+                "$$BIZ_DATE=2026-12-01",
+                "$$BATCH_RUN_ID=0"
+            ]
+            if row["src_file_dir"]:
+                par_content.append(f"$PMSourceFileDir={row['src_file_dir']}")
+            if row["src_file_name"]:
+                par_content.append(f"$InputFile_SRC={row['src_file_name']}")
+
+            par_path = PAR_DIR / f"{row['workflow']}.par"
+            par_path.write_text("\n".join(par_content) + "\n", encoding="utf-8")
+
+            pmcmd_lines.append(
+                f"pmcmd startworkflow -sv %INFA_SERVICE% -d %INFA_DOMAIN% "
+                f"-u %INFA_USER% -pv %INFA_PASS_VAR% -f {row['folder']} "
+                f"-paramfile \"{par_path.name}\" -wait {row['workflow']}"
+            )
+            pmcmd_lines.append(f"if %ERRORLEVEL% NEQ 0 (echo FAILED: {row['workflow']} && exit /b 1)")
+            pmcmd_lines.append("")
+
+    for folder in sorted(folders):
+        ctrl_path = OPS_DIR / f"pmrep_import_{folder.lower()}.xml"
+        ctrl_path.write_text(PMREP_CONTROL_XML.format(folder=folder), encoding="utf-8")
+
+    bat_path = OPS_DIR / "run_all_workflows.bat"
+    bat_path.write_text("\n".join(pmcmd_lines), encoding="utf-8")
+    print(f"Generated parameter files in {PAR_DIR} and ops scripts in {OPS_DIR}")
+
+if __name__ == "__main__":
+    generate_infa_artifacts()
